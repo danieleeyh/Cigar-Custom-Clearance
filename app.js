@@ -1,7 +1,8 @@
 'use strict';
 
 const storageKey = 'cigar-clearance-ledger-v1';
-const fields = ['number', 'bill', 'declared', 'released', 'releaseTime', 'products', 'notes'];
+const legacyFields = ['number', 'bill', 'declared', 'released', 'releaseTime', 'products', 'notes'];
+const fields = [...legacyFields, 'lookupResult'];
 const addForm = document.querySelector('#add-form');
 const editForm = document.querySelector('#edit-form');
 const editor = document.querySelector('#editor');
@@ -35,14 +36,16 @@ function validDate(value) {
 
 function parseBackup(value) {
   const data = JSON.parse(value);
-  if (![1, 2].includes(data.version) || !Array.isArray(data.records)) throw new Error();
+  if (![1, 2, 3].includes(data.version) || !Array.isArray(data.records)) throw new Error();
   const numbers = new Set();
   return data.records.map(record => {
-    if (!record || typeof record.number !== 'string' || !fields.every(field => typeof record[field] === 'string')) {
+    const requiredFields = data.version === 3 ? fields : legacyFields;
+    if (!record || !requiredFields.every(field => typeof record[field] === 'string')) {
       throw new Error();
     }
     const number = normalize(record.number);
-    const entry = { ...Object.fromEntries(fields.map(field => [field, record[field]])), number };
+    const entry = Object.fromEntries(fields.map(field => [field, requiredFields.includes(field) ? record[field] : '']));
+    entry.number = number;
     const key = recordKey(entry);
     if ((number ? !validNumber(number) : data.version === 1 || !validNumber(normalize(entry.bill), 100)) ||
         numbers.has(key) ||
@@ -57,7 +60,7 @@ function parseBackup(value) {
 }
 
 function serialize(items) {
-  return JSON.stringify({ version: 2, records: items }, null, 2);
+  return JSON.stringify({ version: 3, records: items }, null, 2);
 }
 
 try {
@@ -90,12 +93,13 @@ function save(next, error) {
   return true;
 }
 
-function openEditor(record) {
+function openEditor(record, focusRelease = false) {
   activeRecord = record;
   document.querySelector('#edit-title').textContent = record.number || record.bill;
   editError.textContent = '';
   for (const field of fields) editForm.elements[field].value = record[field];
   editor.showModal();
+  if (focusRelease) editForm.elements.released.focus();
 }
 
 function render() {
@@ -119,7 +123,11 @@ function render() {
     const actions = row.insertCell();
     const controls = document.createElement('div');
     controls.className = 'row';
-    controls.append(edit);
+    const saveResult = document.createElement('button');
+    saveResult.type = 'button';
+    saveResult.textContent = record.released || record.lookupResult ? '查看放行紀錄' : '記錄放行結果';
+    saveResult.addEventListener('click', () => openEditor(record, true));
+    controls.append(saveResult, edit);
 
     const lookup = document.createElement('a');
     lookup.href = document.querySelector('#edit-form a').href;
@@ -178,7 +186,7 @@ addForm.addEventListener('submit', event => {
 editForm.addEventListener('submit', event => {
   event.preventDefault();
   editError.textContent = '';
-  const update = Object.fromEntries(fields.map(field => [field, editForm.elements[field].value.trim()]));
+  const update = Object.fromEntries(fields.map(field => [field, field === 'lookupResult' ? editForm.elements[field].value : editForm.elements[field].value.trim()]));
   update.number = normalize(update.number);
   if ((update.number && !validNumber(update.number)) ||
       (update.bill && !validNumber(normalize(update.bill), 100)) ||

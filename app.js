@@ -1,7 +1,7 @@
 'use strict';
 
 const storageKey = 'cigar-clearance-ledger-v1';
-const fields = ['bill', 'declared', 'released', 'releaseTime', 'products', 'notes'];
+const fields = ['number', 'bill', 'declared', 'released', 'releaseTime', 'products', 'notes'];
 const addForm = document.querySelector('#add-form');
 const editForm = document.querySelector('#edit-form');
 const editor = document.querySelector('#editor');
@@ -11,7 +11,7 @@ const status = document.querySelector('#status');
 const addError = document.querySelector('#add-error');
 const editError = document.querySelector('#edit-error');
 const backup = document.querySelector('#backup');
-let activeNumber;
+let activeRecord;
 let records = [];
 let storageReadable = true;
 
@@ -19,8 +19,12 @@ function normalize(value) {
   return value.normalize('NFKC').toUpperCase().replace(/\s+/g, '');
 }
 
-function validNumber(value) {
-  return /^[A-Z0-9][A-Z0-9/-]{0,63}$/.test(value);
+function validNumber(value, maxLength = 64) {
+  return value.length <= maxLength && /^[A-Z0-9][A-Z0-9/-]*$/.test(value);
+}
+
+function recordKey(record) {
+  return record.number ? 'number:' + record.number : 'bill:' + normalize(record.bill);
 }
 
 function validDate(value) {
@@ -31,26 +35,29 @@ function validDate(value) {
 
 function parseBackup(value) {
   const data = JSON.parse(value);
-  if (data.version !== 1 || !Array.isArray(data.records)) throw new Error();
+  if (![1, 2].includes(data.version) || !Array.isArray(data.records)) throw new Error();
   const numbers = new Set();
   return data.records.map(record => {
     if (!record || typeof record.number !== 'string' || !fields.every(field => typeof record[field] === 'string')) {
       throw new Error();
     }
     const number = normalize(record.number);
-    if (!validNumber(number) || numbers.has(number) ||
+    const entry = { ...Object.fromEntries(fields.map(field => [field, record[field]])), number };
+    const key = recordKey(entry);
+    if ((number ? !validNumber(number) : data.version === 1 || !validNumber(normalize(entry.bill), 100)) ||
+        numbers.has(key) ||
         (record.declared && !validDate(record.declared)) ||
         (record.released && !validDate(record.released)) ||
         (record.releaseTime && (!record.released || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(record.releaseTime)))) {
       throw new Error();
     }
-    numbers.add(number);
-    return { ...Object.fromEntries(fields.map(field => [field, record[field]])), number };
+    numbers.add(key);
+    return entry;
   });
 }
 
 function serialize(items) {
-  return JSON.stringify({ version: 1, records: items }, null, 2);
+  return JSON.stringify({ version: 2, records: items }, null, 2);
 }
 
 try {
@@ -84,8 +91,8 @@ function save(next, error) {
 }
 
 function openEditor(record) {
-  activeNumber = record.number;
-  document.querySelector('#edit-title').textContent = record.number;
+  activeRecord = record;
+  document.querySelector('#edit-title').textContent = record.number || record.bill;
   editError.textContent = '';
   for (const field of fields) editForm.elements[field].value = record[field];
   editor.showModal();
@@ -101,15 +108,42 @@ function render() {
   for (const record of matches) {
     const row = entries.insertRow();
     const release = [record.released, record.releaseTime].filter(Boolean).join(' ');
-    for (const value of [record.number, record.bill || '—', record.declared || '—', release || '待查']) {
+    for (const value of [record.number || '—', record.bill || '—', record.declared || '—', release || '待查']) {
       row.insertCell().textContent = value;
     }
     const edit = document.createElement('button');
     edit.type = 'button';
     edit.textContent = '編輯';
-    edit.setAttribute('aria-label', '編輯 ' + record.number);
+    edit.setAttribute('aria-label', '編輯 ' + (record.number || record.bill));
     edit.addEventListener('click', () => openEditor(record));
-    row.insertCell().append(edit);
+    const actions = row.insertCell();
+    const controls = document.createElement('div');
+    controls.className = 'row';
+    controls.append(edit);
+
+    const lookup = document.createElement('a');
+    lookup.href = document.querySelector('#edit-form a').href;
+    lookup.target = '_blank';
+    lookup.rel = 'noopener noreferrer';
+    lookup.textContent = '查放行日';
+    controls.append(lookup);
+
+    for (const [label, value] of [['報單', record.number], ['提單', record.bill]]) {
+      if (!value) continue;
+      const copy = document.createElement('button');
+      copy.type = 'button';
+      copy.textContent = '複製' + label;
+      copy.addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText(value);
+          status.textContent = '已複製' + label + ' ' + value + '，可貼到 GB301 查詢。';
+        } catch {
+          status.textContent = '無法自動複製，請從表格選取並複製單號。';
+        }
+      });
+      controls.append(copy);
+    }
+    actions.append(controls);
   }
 
   if (!matches.length) {
@@ -123,15 +157,16 @@ addForm.addEventListener('submit', event => {
   event.preventDefault();
   addError.textContent = '';
   const number = normalize(addForm.elements.number.value);
-  if (!validNumber(number)) {
-    addError.textContent = '請輸入有效的報單號碼，可使用英文字母、數字、連字號及斜線。';
+  const kind = addForm.elements.kind.value;
+  if (!validNumber(number, kind === 'bill' ? 100 : 64)) {
+    addError.textContent = '請輸入有效的單號，可使用英文字母、數字、連字號及斜線。';
     return;
   }
-  if (records.some(record => record.number === number)) {
-    addError.textContent = '這個報單號碼已建檔，可在下方搜尋並編輯。';
+  if (records.some(record => normalize(record[kind]) === number)) {
+    addError.textContent = '這個單號已建檔，可在下方搜尋並編輯。';
     return;
   }
-  const record = { ...Object.fromEntries(fields.map(field => [field, ''])), number };
+  const record = { ...Object.fromEntries(fields.map(field => [field, ''])), [kind]: number };
   if (save([record, ...records], addError)) {
     addForm.reset();
     search.value = '';
@@ -144,6 +179,17 @@ editForm.addEventListener('submit', event => {
   event.preventDefault();
   editError.textContent = '';
   const update = Object.fromEntries(fields.map(field => [field, editForm.elements[field].value.trim()]));
+  update.number = normalize(update.number);
+  if ((update.number && !validNumber(update.number)) ||
+      (update.bill && !validNumber(normalize(update.bill), 100)) ||
+      (!update.number && !update.bill)) {
+    editError.textContent = '請至少保留一個有效的報單號碼或提單號碼。';
+    return;
+  }
+  if (records.some(record => record !== activeRecord && recordKey(record) === recordKey(update))) {
+    editError.textContent = '這個單號已有紀錄，請確認後再儲存。';
+    return;
+  }
   if ((update.declared && !validDate(update.declared)) ||
       (update.released && !validDate(update.released))) {
     editError.textContent = '請輸入有效的日期。';
@@ -153,11 +199,12 @@ editForm.addEventListener('submit', event => {
     editError.textContent = '填寫放行時間時，也請填寫放行日。';
     return;
   }
-  const next = records.map(record => record.number === activeNumber ? { ...record, ...update } : record);
+  const next = records.map(record => record === activeRecord ? update : record);
   if (save(next, editError)) {
     editor.close();
-    status.textContent = '已儲存 ' + activeNumber + '。';
-    entries.querySelector('button[aria-label="編輯 ' + activeNumber + '"]')?.focus();
+    const label = update.number || update.bill;
+    status.textContent = '已儲存 ' + label + '。';
+    [...entries.querySelectorAll('button')].find(button => button.getAttribute('aria-label') === '編輯 ' + label)?.focus();
   }
 });
 
@@ -186,8 +233,8 @@ backup.addEventListener('change', async () => {
     status.textContent = '無法匯入，請選擇此台帳下載的有效 JSON 備份。';
     return;
   }
-  const existing = new Set(records.map(record => record.number));
-  const newRecords = imported.filter(record => !existing.has(record.number));
+  const existing = new Set(records.map(recordKey));
+  const newRecords = imported.filter(record => !existing.has(recordKey(record)));
   if (save([...newRecords, ...records], status)) {
     status.textContent = '已匯入 ' + newRecords.length + ' 筆，略過 ' + (imported.length - newRecords.length) + ' 筆同號紀錄。';
   }

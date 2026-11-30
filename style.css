@@ -11,8 +11,8 @@ section + section { margin-top: 1rem; }
 .row { display: flex; flex-wrap: wrap; align-items: end; gap: .65rem; }
 .grid { display: grid; gap: .75rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); }
 label { display: grid; gap: .35rem; font-weight: 600; }
-input, textarea, button { font: inherit; }
-input, textarea { width: 100%; padding: .55rem .7rem; border: 1px solid #8a9f93; border-radius: .45rem; color: inherit; background: #fff; }
+input, select, textarea, button { font: inherit; }
+input, select, textarea { width: 100%; padding: .55rem .7rem; border: 1px solid #8a9f93; border-radius: .45rem; color: inherit; background: #fff; }
 textarea { resize: vertical; }
 textarea, .grid { margin-bottom: .75rem; }
 button { padding: .55rem .85rem; border: 1px solid #234f40; border-radius: .45rem; background: #234f40; color: #fff; cursor: pointer; }

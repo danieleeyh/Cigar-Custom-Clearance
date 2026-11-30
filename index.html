@@ -11,10 +11,11 @@
 <main>
   <header><h1>雪茄進口台帳</h1><p>保存報單、商品資料與海關放行紀錄。</p></header>
   <section aria-labelledby="new-title">
-    <h2 id="new-title">新增報單</h2>
+    <h2 id="new-title">新增紀錄</h2>
     <form id="add-form" class="row">
-      <label>報單號碼<input name="number" placeholder="CB 1321403992" required maxlength="64"></label>
-      <button>新增報單</button>
+      <label>單號類型<select name="kind"><option value="number">報單號碼</option><option value="bill">提單號碼</option></select></label>
+      <label>單號<input name="number" required maxlength="100"></label>
+      <button>新增紀錄</button>
     </form>
     <p id="add-error" role="alert"></p>
   </section>
@@ -26,7 +27,7 @@
       <button id="restore" type="button">匯入備份</button>
       <input id="backup" type="file" accept=".json,application/json" hidden>
     </div>
-    <p class="hint">資料儲存在目前瀏覽器，請定期下載備份。匯入會合併新報單並保留同號的現有紀錄。</p>
+    <p class="hint">資料儲存在目前瀏覽器，請定期下載備份。匯入會新增紀錄，並保留台帳中已存在的紀錄。</p>
     <p id="status" role="status"></p>
     <div class="table-wrap"><table>
       <thead><tr><th scope="col">報單號碼</th><th scope="col">提單號碼</th><th scope="col">報關日</th><th scope="col">海關放行日</th><th scope="col">操作</th></tr></thead>
@@ -38,12 +39,13 @@
   <form id="edit-form">
     <h2 id="edit-title"></h2>
     <div class="grid">
+      <label>報單號碼<input name="number" maxlength="64"></label>
       <label>提單號碼<input name="bill" maxlength="100"></label>
       <label>報關日<input name="declared" type="date"></label>
       <label>海關放行日<input name="released" type="date"></label>
       <label>放行時間（台灣時間）<input name="releaseTime" type="time"></label>
     </div>
-    <p class="hint">請依 GB301 的「RL 放行」或報關行提供的紀錄填寫。</p>
+    <p class="hint">在 GB301 選擇手上單號的類型，輸入單號並查詢，再填入「RL 放行」的日期與時間。若提單查到多筆報單，請先核對要記錄的報單。</p>
     <p><a href="https://portal.sw.nat.gov.tw/APGQ/GB301" target="_blank" rel="noopener noreferrer">開啟 GB301 查詢</a></p>
     <label>商品進口明細<textarea name="products" rows="5" placeholder="可貼上多行品項、SKU、規格及數量"></textarea></label>
     <label>日期來源及備註<textarea name="notes" rows="3" placeholder="例如 GB301、報關行放行通知或其他海關日期"></textarea></label>

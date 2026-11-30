@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>雪茄進口台帳</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+<main>
+  <header><h1>雪茄進口台帳</h1><p>保存報單、商品資料與海關放行紀錄。</p></header>
+  <section aria-labelledby="new-title">
+    <h2 id="new-title">新增報單</h2>
+    <form id="add-form" class="row">
+      <label>報單號碼<input name="number" placeholder="CB 1321403992" required maxlength="64"></label>
+      <button>新增報單</button>
+    </form>
+    <p id="add-error" role="alert"></p>
+  </section>
+  <section aria-labelledby="ledger-title">
+    <h2 id="ledger-title">進口紀錄</h2>
+    <div class="row">
+      <label>搜尋報單、提單或商品<input id="search" type="search"></label>
+      <button id="download" type="button">下載備份</button>
+      <button id="restore" type="button">匯入備份</button>
+      <input id="backup" type="file" accept=".json,application/json" hidden>
+    </div>
+    <p class="hint">資料儲存在目前瀏覽器，請定期下載備份。匯入會合併新報單並保留同號的現有紀錄。</p>
+    <p id="status" role="status"></p>
+    <div class="table-wrap"><table>
+      <thead><tr><th scope="col">報單號碼</th><th scope="col">提單號碼</th><th scope="col">報關日</th><th scope="col">海關放行日</th><th scope="col">操作</th></tr></thead>
+      <tbody id="entries"></tbody>
+    </table></div>
+  </section>
+</main>
+<dialog id="editor" aria-labelledby="edit-title">
+  <form id="edit-form">
+    <h2 id="edit-title"></h2>
+    <div class="grid">
+      <label>提單號碼<input name="bill" maxlength="100"></label>
+      <label>報關日<input name="declared" type="date"></label>
+      <label>海關放行日<input name="released" type="date"></label>
+      <label>放行時間（台灣時間）<input name="releaseTime" type="time"></label>
+    </div>
+    <p class="hint">請依 GB301 的「RL 放行」或報關行提供的紀錄填寫。</p>
+    <p><a href="https://portal.sw.nat.gov.tw/APGQ/GB301" target="_blank" rel="noopener noreferrer">開啟 GB301 查詢</a></p>
+    <label>商品進口明細<textarea name="products" rows="5" placeholder="可貼上多行品項、SKU、規格及數量"></textarea></label>
+    <label>日期來源及備註<textarea name="notes" rows="3" placeholder="例如 GB301、報關行放行通知或其他海關日期"></textarea></label>
+    <p id="edit-error" role="alert"></p>
+    <div class="row"><button>儲存紀錄</button><button id="cancel" type="button">取消</button></div>
+  </form>
+</dialog>
+</body>
+</html>
